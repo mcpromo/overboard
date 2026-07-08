@@ -333,18 +333,76 @@ projectForm.addEventListener('submit', async e => {
 
 const updateModalOverlay = document.getElementById('updateModalOverlay');
 const updateForm = document.getElementById('updateForm');
+const updateVideoRowsEl = document.getElementById('updateVideoRows');
+const addVideoRowBtn = document.getElementById('addVideoRowBtn');
+const updateSumTotalEl = document.getElementById('updateSumTotal');
 let updatingProjectId = null;
+let updateRows = [];
+
+function renderUpdateRows(focusLast){
+  updateVideoRowsEl.innerHTML = updateRows.map((val, i) => `
+    <div class="video-row">
+      <span class="video-row-num">${i + 1}.</span>
+      <input type="number" min="0" class="video-row-input" data-idx="${i}"
+             value="${val === '' || val === null || val === undefined ? '' : val}"
+             placeholder="просмотры видео ${i + 1}">
+      <button type="button" class="video-row-remove" data-idx="${i}"
+              aria-label="Удалить видео" ${updateRows.length <= 1 ? 'disabled' : ''}>×</button>
+    </div>
+  `).join('');
+  updateSumDisplay();
+  if(focusLast){
+    const inputs = updateVideoRowsEl.querySelectorAll('.video-row-input');
+    const last = inputs[inputs.length - 1];
+    if(last) last.focus();
+  }
+}
+
+function syncRowsFromDom(){
+  const inputs = updateVideoRowsEl.querySelectorAll('.video-row-input');
+  updateRows = Array.from(inputs).map(inp => inp.value);
+}
+
+function updateSumDisplay(){
+  const inputs = updateVideoRowsEl.querySelectorAll('.video-row-input');
+  let sum = 0;
+  inputs.forEach(inp => { sum += Number(inp.value) || 0; });
+  updateSumTotalEl.textContent = formatNumber(sum);
+}
+
+updateVideoRowsEl.addEventListener('input', e => {
+  if(e.target.classList.contains('video-row-input')) updateSumDisplay();
+});
+
+updateVideoRowsEl.addEventListener('click', e => {
+  const btn = e.target.closest('.video-row-remove');
+  if(!btn || btn.disabled) return;
+  syncRowsFromDom();
+  const idx = Number(btn.dataset.idx);
+  updateRows.splice(idx, 1);
+  renderUpdateRows();
+});
+
+addVideoRowBtn.addEventListener('click', () => {
+  syncRowsFromDom();
+  updateRows.push('');
+  renderUpdateRows(true);
+});
 
 function openUpdateModal(id){
   const p = state.projects.find(p => p.id === id);
   if(!p) return;
   updatingProjectId = id;
   document.getElementById('updateProjectName').textContent = p.name;
-  document.getElementById('fieldUpdateViews').value = p.current;
+  updateRows = (Array.isArray(p.videoViews) && p.videoViews.length > 0)
+    ? p.videoViews.map(String)
+    : [String(p.current || '')];
+  renderUpdateRows();
   updateModalOverlay.hidden = false;
-  document.getElementById('fieldUpdateViews').focus();
+  const firstInput = updateVideoRowsEl.querySelector('.video-row-input');
+  if(firstInput) firstInput.focus();
 }
-function closeUpdateModal(){ updateModalOverlay.hidden = true; updatingProjectId = null; }
+function closeUpdateModal(){ updateModalOverlay.hidden = true; updatingProjectId = null; updateRows = []; }
 
 document.getElementById('closeUpdateModal').addEventListener('click', closeUpdateModal);
 document.getElementById('cancelUpdateModal').addEventListener('click', closeUpdateModal);
@@ -352,11 +410,23 @@ updateModalOverlay.addEventListener('click', e => { if(e.target === updateModalO
 
 updateForm.addEventListener('submit', async e => {
   e.preventDefault();
-  const val = Number(document.getElementById('fieldUpdateViews').value);
-  if(!updatingProjectId || !Number.isFinite(val) || val < 0) { closeUpdateModal(); return; }
+  if(!updatingProjectId) { closeUpdateModal(); return; }
+  syncRowsFromDom();
+  const nums = updateRows
+    .map(v => String(v).trim())
+    .filter(v => v !== '')
+    .map(Number)
+    .filter(n => Number.isFinite(n) && n >= 0);
+
+  if(nums.length === 0){
+    alert('Введите просмотры хотя бы для одного видео.');
+    return;
+  }
+  const sum = nums.reduce((a, b) => a + b, 0);
   try{
     await projectsRef.doc(updatingProjectId).update({
-      current: val,
+      current: sum,
+      videoViews: nums,
       lastUpdated: todayStr(),
     });
   }catch(err){
