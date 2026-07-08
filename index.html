@@ -163,10 +163,13 @@
     </div>
     <form id="updateForm">
       <p class="update-project-name" id="updateProjectName"></p>
-      <label class="field">
-        <span>Текущее количество просмотров</span>
-        <input type="number" id="fieldUpdateViews" min="0" required>
-      </label>
+      <p class="field-hint" style="margin-top:-6px;">Вставьте просмотры с каждого видео — сумма посчитается сама.</p>
+      <div class="video-rows" id="updateVideoRows"></div>
+      <button type="button" class="btn btn-ghost btn-small btn-add-row" id="addVideoRowBtn">+ добавить видео</button>
+      <div class="update-sum-line">
+        <span>Итого просмотров</span>
+        <span class="mono" id="updateSumTotal">0</span>
+      </div>
       <div class="modal-actions">
         <button type="button" class="btn btn-ghost" id="cancelUpdateModal">Отмена</button>
         <button type="submit" class="btn btn-primary">Сохранить</button>
