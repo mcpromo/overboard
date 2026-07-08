@@ -17,6 +17,11 @@
 
 * { box-sizing: border-box; }
 
+/* The [hidden] attribute must always win over any component's own
+   `display: flex/grid/...` rule — otherwise toggling `.hidden = true/false`
+   in JS has no visual effect on elements whose class sets display explicitly. */
+[hidden]{ display: none !important; }
+
 :root{
   --bg: #0f1115;
   --panel: #171a21;
